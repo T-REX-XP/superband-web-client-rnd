@@ -251,29 +251,39 @@
           <section class="section" style="grid-column: 1 / -1" data-known-badge hidden>
             <h2>Stored faces (RCSP)</h2>
             <p class="lead">
-              Read-only probe of the JieLi <span class="mono">RCSP</span> service
-              (<span class="mono">ae00</span>): target info, external-flash free space and the
-              current watch path. RCSP is auth-gated — the badge ignores commands until a six-step
-              handshake completes, which the tool does automatically on connect.
+              What the badge is storing, read over JieLi <span class="mono">RCSP</span> (service
+              <span class="mono">ae00</span>). RCSP is auth-gated — the badge ignores commands until a
+              six-step handshake completes, which the tool does automatically on connect.
             </p>
-            <div class="stack">
-              <div class="row">
-                <button data-need-conn disabled id="btnRcspProbe">RCSP auth + info</button>
-                <button data-need-conn disabled id="btnRcspList">List faces (RCSP)</button>
-                <label class="field">
-                  File path (RCSP)
-                  <input id="rcspPath" type="text" placeholder="/WATCH" />
-                </label>
-                <button data-need-conn disabled id="btnRcspReadPath">Download by path</button>
+
+            <div class="cards">
+              <div class="card">
+                <div class="card-head">
+                  <h3>Stored faces</h3>
+                  <span class="tag ok">RCSP</span>
+                </div>
+                <p class="hint">
+                  Lists the badge's files and downloads them. The displayed face lives at
+                  <span class="mono">/WATCH</span>.
+                </p>
+                <div class="row">
+                  <button class="primary" data-need-conn disabled id="btnRcspProbe">
+                    Connect &amp; read info
+                  </button>
+                  <button data-need-conn disabled id="btnRcspList">List files</button>
+                </div>
+                <div class="row">
+                  <label class="field grow">
+                    Download by path
+                    <input id="rcspPath" type="text" placeholder="/WATCH" />
+                  </label>
+                  <button data-need-conn disabled id="btnRcspReadPath">Download</button>
+                </div>
+                <div id="rcspFaceList" class="faceList" hidden></div>
               </div>
-              <pre
-                class="lead mono"
-                id="dialListOut"
-                hidden
-                style="white-space: pre-wrap; word-break: break-all"
-              ></pre>
-              <div id="rcspFaceList" hidden></div>
             </div>
+
+            <pre class="log-out mono" id="dialListOut" hidden></pre>
           </section>
 
           <section class="section" style="grid-column: 1 / -1" data-fitpro-only hidden>
