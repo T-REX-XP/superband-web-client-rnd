@@ -32,6 +32,15 @@ function syncConnectionChrome() {
   });
   $$('[data-badge-only]').forEach((section) => { section.hidden = !on; });
 
+  // Show device controls only while a badge is connected; otherwise show a
+  // short prompt instead of a wall of disabled buttons.
+  $$('[data-conn-only]').forEach((el) => {
+    el.hidden = !on;
+  });
+  $$('[data-no-conn]').forEach((el) => {
+    el.hidden = on;
+  });
+
   // Always allow adding another device while Web Bluetooth works
   $('#btnConnect').hidden = false;
   $('#btnConnectAny').hidden = false;
