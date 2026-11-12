@@ -264,7 +264,10 @@
                 </div>
                 <p class="hint">
                   Lists the badge's files and downloads them. The displayed face lives at
-                  <span class="mono">/WATCH</span>.
+                  <span class="mono">/WATCH</span>. <em>Download by path</em> uses the name-based read
+                  (cmd <span class="mono">0x24 op 2</span>); some firmware only supports
+                  cluster-based reads (via <em>List files</em>) and may drop the link — reconnect if
+                  it does.
                 </p>
                 <div class="row">
                   <button class="primary" data-need-conn disabled id="btnRcspProbe">
