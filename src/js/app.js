@@ -215,6 +215,9 @@ function renderSnapshot(snap) {
     $('#dialW').readOnly = false;
     $('#dialH').readOnly = false;
   }
+
+  const banner = $('#unknownBanner');
+  if (banner) banner.hidden = !(s.connected && s.unrecognized);
 }
 
 function updatePushChecklist() {
@@ -674,6 +677,24 @@ function bind() {
   $('#videoRound').addEventListener('change', () => rebuildVideoPreview());
   $('#btnPushVideo').addEventListener('click', () => pushVideo());
   $('#btnVideoFreeSpace').addEventListener('click', () => queryVideoFreeSpace());
+  $('#btnForceFitPro').addEventListener('click', () =>
+    client
+      .setProtocolMode('fitpro')
+      .then(() => {
+        renderSnapshot();
+        toast('Treating device as FitPro', 'ok');
+      })
+      .catch((e) => toast(e.message, 'err')),
+  );
+  $('#btnForceBaji').addEventListener('click', () =>
+    client
+      .setProtocolMode('baji')
+      .then(() => {
+        renderSnapshot();
+        toast('Treating device as Baji', 'ok');
+      })
+      .catch((e) => toast(e.message, 'err')),
+  );
   $('#btnMediaList').addEventListener('click', () =>
     client.requestMediaList().catch((e) => {
       toast(e.message, 'err');
