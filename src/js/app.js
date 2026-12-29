@@ -521,6 +521,164 @@ async function rebuildVideoPreview() {
   }
 }
 
+async function rcspProbe() {
+  if (!client.connected) {
+    toast('Connect a badge first', 'err');
+    return;
+  }
+  const out = $('#dialListOut');
+  out.hidden = false;
+  out.textContent = 'RCSP probe running — see the activity log…';
+  try {
+    const r = await client.rcspProbe();
+    const line = (name, v) =>
+      `${name}: ${v?.error ? `error: ${v.error}` : `op=0x${v.opcode.toString(16)} status=0x${(v.status ?? 0).toString(16)} payload=${[...(v.payload || [])].map((b) => b.toString(16).padStart(2, '0')).join(' ')}`}`;
+    const free = (() => {
+      const p = r.free?.payload;
+      if (!p || p.length < 5) return '';
+      const k = ((p[1] << 24) | (p[2] << 16) | (p[3] << 8) | p[4]) >>> 0;
+      return `   = ${k} KiB (${k * 1024} B free)`;
+    })();
+    const watch = (() => {
+      const p = r.current?.payload;
+      if (!p || p.length < 2) return '';
+      return `   = ${JSON.stringify(new TextDecoder().decode(p.slice(1)).replace(/\u0000+$/, ''))}`;
+    })();
+    const storage = (r.storages || [])
+      .map((s) => `  ${s.name} index=${s.index} handle=${s.handle ?? '-'} ${s.online ? 'online' : 'offline'}`)
+      .join('\n');
+    out.textContent = [
+      'RCSP auth + info (post-auth)',
+      line('GET_TARGET_INFO', r.target),
+      line('external-flash op 12 (free space)', r.free) + free,
+      line('external-flash op 3/0 (current watch)', r.current) + watch,
+      storage ? `storages:\n${storage}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    toast('RCSP probe done — see log', 'ok');
+  } catch (e) {
+    out.textContent = `RCSP probe failed: ${e.message}`;
+    toast(e.message, 'err');
+    log({ msg: `RCSP probe: ${e.message}`, level: 'err' });
+  }
+}
+
+/** List stored files over RCSP (authenticated) and render with Download buttons. */
+async function listFacesRcsp() {
+  if (!client.connected) {
+    toast('Connect a badge first', 'err');
+    return;
+  }
+  const box = $('#rcspFaceList');
+  box.hidden = false;
+  box.textContent = 'RCSP: authenticating + browsing… (see log)';
+  try {
+    const entries = await client.rcspList();
+    const state = { entries };
+    renderFaceList(state);
+    toast(entries.length ? `${entries.length} file(s)` : 'No files listed', entries.length ? 'ok' : 'warn');
+  } catch (e) {
+    box.textContent = `RCSP list failed: ${e.message}`;
+    toast(e.message, 'err');
+    log({ msg: `RCSP list: ${e.message}`, level: 'err' });
+  }
+}
+
+function renderFaceList(state) {
+  const box = $('#rcspFaceList');
+  box.hidden = false;
+  box.innerHTML = '';
+  if (!state.entries.length) {
+    box.textContent = 'No files listed (browse returned nothing — see the log).';
+    return;
+  }
+  const table = document.createElement('table');
+  table.className = 'faceTable';
+  for (const entry of state.entries) {
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    tdName.className = 'mono';
+    tdName.textContent = entry.name || '(unnamed)';
+    const tdMeta = document.createElement('td');
+    tdMeta.className = 'meta mono';
+    tdMeta.textContent = `${entry.typeName} · id=0x${entry.id.toString(16)} · cluster=0x${(entry.cluster >>> 0).toString(16)}`;
+    const tdAct = document.createElement('td');
+    tdAct.className = 'act';
+    const btn = document.createElement('button');
+    btn.textContent = 'Download';
+    btn.addEventListener('click', () => downloadFace(entry, btn));
+    tdAct.appendChild(btn);
+    tr.append(tdName, tdMeta, tdAct);
+    table.appendChild(tr);
+  }
+  box.appendChild(table);
+}
+
+async function downloadFace(entry, btn) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Reading…';
+  try {
+    const { data } = await client.rcspDownload(entry);
+    const name = (entry.name || `face_${entry.id.toString(16)}`).replace(/[^\w.-]+/g, '_');
+    saveBlob(data, name);
+    btn.textContent = `Saved ${data.length} B`;
+    toast(`Downloaded ${name} (${data.length} B)`, 'ok');
+    log({ msg: `RCSP download ${name} → ${data.length} B`, level: 'ok' });
+  } catch (e) {
+    btn.textContent = label;
+    btn.disabled = false;
+    toast(e.message, 'err');
+    log({ msg: `RCSP download: ${e.message}`, level: 'err' });
+  }
+}
+
+function saveBlob(data, name) {
+  const blob = new Blob([data], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** Download a stored file by FAT path (cmd 0x24 op=2) — e.g. "/WATCH". */
+async function downloadPath() {
+  if (!client.connected) {
+    toast('Connect a badge first', 'err');
+    return;
+  }
+  const path = ($('#rcspPath').value || '').trim() || '/WATCH';
+  if (
+    !window.confirm(
+      'Reading a file by name (cmd 0x24 op 2) disconnects this badge on known firmware. ' +
+        'Continue anyway?',
+    )
+  ) {
+    return;
+  }
+  const btn = $('#btnRcspReadPath');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Reading…';
+  try {
+    const { data } = await client.rcspDownloadPath(path);
+    const name = path.replace(/^\/+/, '').replace(/[^\w.-]+/g, '_') || 'file.bin';
+    const head = [...data.slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
+    log({ msg: `RCSP read ${path} → ${data.length} B, head=${head || '(empty)'}`, level: 'ok' });
+    saveBlob(data, name);
+    toast(`Downloaded ${path} (${data.length} B)`, 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+    log({ msg: `RCSP read ${path}: ${e.message}`, level: 'err' });
+  } finally {
+    btn.textContent = label;
+    btn.disabled = false;
+  }
+}
+
 async function queryVideoFreeSpace() {
   if (!client.connected) {
     toast('Connect a badge first', 'err');
@@ -665,6 +823,9 @@ function bind() {
   $('#videoRound').addEventListener('change', () => rebuildVideoPreview());
   $('#btnPushVideo').addEventListener('click', () => pushVideo());
   $('#btnVideoFreeSpace').addEventListener('click', () => queryVideoFreeSpace());
+  $('#btnRcspProbe').addEventListener('click', () => rcspProbe());
+  $('#btnRcspList').addEventListener('click', () => listFacesRcsp());
+  $('#btnRcspReadPath').addEventListener('click', () => downloadPath());
   $('#btnMediaList').addEventListener('click', () =>
     client.requestMediaList().catch((e) => {
       toast(e.message, 'err');

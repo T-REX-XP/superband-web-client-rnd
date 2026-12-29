@@ -64,6 +64,33 @@ Request polls; response payload is **u32BE status**:
 
 > The `1000…` and `100000000…` bands are the ones the badge actually uses during an upload; the `1`–`9` codes arrive as terminal results. Observed on `BG02`: a video whose blob exceeded free space was refused with `06 01 E4 AC` = `100786348` = "1010, **786 348 B free**".
 
+### Managing stored faces / videos (read + delete)
+
+The FitPro dial command space is small and fully enumerated in the SDK:
+
+- module `31` (`0x1F`, "dial update"): `1` update-file, `2` start, `3` finish, **`4` delete**, `5` switch
+- module `32` (`0x20`, "dial read"): `1` status, `2` info, `3` watch-list, `4` remain-space, `5` preset-list, `6` device, `7` theme-config, `8` theme-return
+
+| Op | Frame | Notes |
+|----|-------|-------|
+| List | `CD 00 05 20 01 03 00 00` (`0x20`/`3`) | reply layout not fully documented — treat as raw |
+| Free space | `CD 00 05 20 01 04 00 00` (`0x20`/`4`) | reply = byte count (u64 BE) |
+| Delete | `CD 00 09 1F 01 04 00 04 <id u32BE>` (`0x1F`/`4`) | id = watch/dial id (e.g. `5538` = `00 00 15 A2`). **No-op on `BG02`** — see below |
+| Switch | `CD 00 09 1F 01 05 00 04 <id u32BE>` (`0x1F`/`5`) | make a stored dial active |
+| Factory reset | `CD 00 02 1D 01` | **reboots only** — does not clear stored dials, frees nothing |
+
+Delete over `0xCD` is **byte-identical to the app** (`SendData.getDialUpdateDeleteValue(id)` = `getProtocol(31, 4, intToBytes(id))`) yet is accepted and ignored on this firmware; the factory reset likewise leaves storage untouched. The app itself never calls `deleteWatch`/`switchWatch` (dead code), and there is **no read-file command** in the dial space, so the `0xCD` link can neither download nor delete stored faces.
+
+**Reclaim via the badge UI:** the badge's on-device menu has a **trashcan** entry that deletes the **currently displayed** image/video/GIF. Verified on `BG02`: after deleting, the free-space query (`0x20`/`4`) rose from `28 672` → `413 696` bytes (~385 KB reclaimed). So the space accounting is real; the `0xCD` link simply cannot trigger a delete.
+
+There is **no documented read-back of the stored image/video bytes** on the FitPro path — the dial protocol is write-oriented. (Asset download exists only on the Baji `0x02` module, which these badges don't implement.) The manager exposes list/delete/switch in the **Faces / videos on the badge** panel.
+
+The badge also exposes JieLi **RCSP** (`0000ae00`, write `ae01` / notify `ae02`). RCSP is **auth-gated**: before any command the badge requires a 6-step challenge/response handshake carried **raw** over AE01/AE02 (`son → 00‖random16`, `device → 01‖enc(random)`, `son → 02 70 61 73 73`, `device → 00‖challenge16`, `son → 01‖enc(challenge)`, `device → 02 70 61 73 73`) — until it passes, RCSP commands are ignored, which is why an unauthenticated `GET_TARGET_INFO` gets no reply. The block cipher (key/tables hardcoded in the firmware's `libjl_auth.so`) is ported in `src/js/jl-auth.js` and verified against three known-answer vectors.
+
+Once authenticated on `BG02`: external-flash `op 12` returns free space in **KiB** (`00 00 00 01 93` → 403 KiB ≈ 412,672 B) and `op 3/0` returns the current watch **path** (`00 2f 57 41 54 43 48 00` → `"/WATCH"`). `cmd 0x07` (`GET_SYS_INFO`, `fn -1, mask 4`) returns the storage list (`DevStorageInfo`: USB/SD/Flash index + handle; `BG02` reports only Flash index 3 handle 3 online).
+
+**Face download is not reachable on `BG02`:** the generic file browse (`cmd 0x0C`, all of path `[0]`/`[]` × pathLen BE/LE × type 0/1) is ACKed but returns **zero entries** (the badge immediately sends `0x0D` StopFileBrowse), and the name-based read (`cmd 0x24 op 2`, e.g. `/WATCH`) **drops the GATT link**. So the SDK's browse → cluster → `cmd 0x24 op 1` chain has no working first step here. `src/js/rcsp.js` implements auth + the framed protocol (browse `0x0C`/`0x0D`, small-file `0x28`, read `0x24`); the manager exposes a **Stored faces (RCSP)** panel for connect/info; the name read is behind a confirm.
+
 ## Payload formats
 
 ### Packed JieLi resources (dial type 0)
