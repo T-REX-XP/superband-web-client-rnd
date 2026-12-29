@@ -870,3 +870,43 @@ input[type='number'] {
 .live-stage video {
   display: none;
 }
+
+/* —— Empty state (no badge connected) —— */
+.warn-banner {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgb(255 184 77 / 45%);
+  background: rgb(255 184 77 / 8%);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 0.83rem;
+  line-height: 1.4;
+}
+
+.warn-banner strong {
+  color: var(--amber);
+}
+
+.empty-state {
+  background: var(--panel);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 1.4rem 1.3rem;
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.empty-state h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.empty-state .lead {
+  margin: 0 auto;
+  max-width: 44ch;
+  color: var(--muted);
+  font-size: 0.88rem;
+}

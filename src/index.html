@@ -89,12 +89,30 @@
       </div>
 
       <div id="tab-manager" class="tab-panel active" role="tabpanel">
+        <div class="empty-state" data-no-conn>
+          <h2>No badge connected</h2>
+          <p class="lead">
+            Use <strong>Connect badge</strong> above to show its controls — push image / video,
+            stored faces, live viewfinder and quick actions all appear once a badge is connected.
+          </p>
+        </div>
         <div class="grid" data-badge-only hidden>
           <section class="section">
             <h2>Device</h2>
             <p class="hint" id="unknownBadge" role="status" hidden>
               Badge protocol unknown. Use Read dial info in Advanced if this is a FitPro badge.
             </p>
+            <div class="warn-banner" id="unknownBanner" hidden>
+              <div>
+                <strong>Unrecognized device.</strong>
+                It exposes the badge UART service but didn't identify as a SuperBand badge, so it's
+                being treated as <span class="mono">FitPro</span>. Commands may time out.
+              </div>
+              <div class="row">
+                <button type="button" id="btnForceFitPro">Treat as FitPro</button>
+                <button type="button" id="btnForceBaji">Treat as Baji</button>
+              </div>
+            </div>
             <div class="stack">
               <div class="stats" id="deviceStats">
                 <div class="stat">
@@ -378,6 +396,13 @@
       </div>
 
       <div id="tab-advanced" class="tab-panel" role="tabpanel" hidden>
+        <div class="empty-state" data-no-conn>
+          <h2>No badge connected</h2>
+          <p class="lead">
+            Connect a badge to use the GATT / AE00 probe, BLE OTA flash and protocol probes.
+            Preparing an OTA package works offline.
+          </p>
+        </div>
         <div class="grid adv-grid">
           <section class="section">
             <h2>OTA package</h2>
@@ -419,7 +444,7 @@
             </div>
           </section>
 
-          <section class="section">
+          <section class="section" data-conn-only>
             <h2>GATT / AE00 probe</h2>
             <p class="lead">
               List services on the active badge or open a picker focused on JieLi OTA
@@ -434,7 +459,7 @@
             </div>
           </section>
 
-          <section class="section">
+          <section class="section" data-conn-only>
             <h2>BLE OTA flash</h2>
             <p class="lead">
               JieLi RCSP over <span class="mono">AE01/AE02</span> (openwearota-compatible). Wrong
@@ -459,7 +484,7 @@
             </div>
           </section>
 
-          <section class="section" data-badge-only hidden>
+          <section class="section" data-conn-only>
             <h2>Protocol probes</h2>
             <p class="lead">
               Read the badge's dial dimensions and image format, or run legacy pairing probes.
